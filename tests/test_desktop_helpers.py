@@ -29,3 +29,29 @@ def test_messages_to_langchain_ignores_tool_only():
     history = [{"role": "assistant", "content": "x"}, {"content": "y"}]
     msgs = messages_to_langchain(history)
     assert len(msgs) == 1
+
+
+from app.desktop_helpers import summarize_tool_event
+
+
+def test_summarize_tool_start():
+    ev = {"event": "on_tool_start", "name": "read_file", "data": {"input": {"path": "a.txt"}}}
+    s = summarize_tool_event(ev, "on_tool_start")
+    assert s["name"] == "read_file"
+    assert "a.txt" in s["input_str"]
+    assert s["output_str"] == ""
+    assert s["ok"] is False  # start 时未完成
+
+
+def test_summarize_tool_end_ok():
+    ev = {"event": "on_tool_end", "name": "create_file", "data": {"output": "已写入：notes.md"}}
+    s = summarize_tool_event(ev, "on_tool_end")
+    assert s["name"] == "create_file"
+    assert "已写入" in s["output_str"]
+    assert s["ok"] is True
+
+
+def test_summarize_tool_end_error():
+    ev = {"event": "on_tool_end", "name": "read_file", "data": {"output": "Error: 越界"}}
+    s = summarize_tool_event(ev, "on_tool_end")
+    assert s["ok"] is False

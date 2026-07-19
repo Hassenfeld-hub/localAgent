@@ -8,7 +8,7 @@ from nicegui import ui, app
 
 from app.agent import build_agent, recursion_limit
 from app.config import get_settings
-from app.desktop_helpers import messages_to_langchain
+from app.desktop_helpers import messages_to_langchain, summarize_tool_event
 from app.desktop_theme import THEME_CSS, THEME_BG
 
 
@@ -66,9 +66,13 @@ def _chat() -> None:
                 agent_col = ui.element("div").classes("msg agent")
                 with agent_col:
                     ui.html('<div class="who">agent</div>')
-                    bubble = ui.html('<div class="bubble">|</div>')
+                    bubble = ui.html('<div class="bubble">▌</div>')
             await scroll.scroll_to_bottom()
             collected = ""
+            # Tool step tracking - use local closure variables
+            step_counter = 0
+            steps_container = None
+            pending_step_els: list[ui.html] = []  # track pending step elements
             try:
                 lc = messages_to_langchain(history)
                 async for ev in _get_agent().astream_events(
@@ -81,13 +85,39 @@ def _chat() -> None:
                         c = getattr(chunk, "content", "") if chunk else ""
                         if c:
                             collected += c
-                            bubble.set_html(f'<div class="bubble">{_esc(collected)}|</div>')
-                    # 工具步骤由 Task 3 渲染
+                            bubble.set_html(f'<div class="bubble">{_esc(collected)}▌</div>')
+                    elif kind == "on_tool_start":
+                        step_counter += 1
+                        s = summarize_tool_event(ev, kind)
+                        # Create steps container once
+                        if steps_container is None:
+                            with agent_col:
+                                steps_container = ui.element("div").classes("steps")
+                        # Create step element and store reference
+                        with steps_container:
+                            step_el = ui.html(
+                                f'<div class="step"><span class="n">▸{step_counter:02d}</span>'
+                                f'<div class="tname">{_esc(s["name"])}</div></div>'
+                            )
+                        pending_step_els.append(step_el)
+                    elif kind == "on_tool_end":
+                        s = summarize_tool_event(ev, kind)
+                        # Find matching pending step (use last one - tools run sequentially)
+                        if pending_step_els:
+                            step_el = pending_step_els.pop(0)  # FIFO for sequential tools
+                            cls = "" if s["ok"] else " err"
+                            result_text = "已写入/完成" if s["ok"] else "Error"
+                            step_el.set_html(
+                                f'<div class="step"><span class="n">▸{step_counter - len(pending_step_els):02d}</span>'
+                                f'<div class="tname{cls}">{_esc(s["name"])} → {result_text}</div>'
+                                f'<div class="io"><span class="k">result</span>'
+                                f'<span class="v">{_esc(s["output_str"][:200])}</span></div></div>'
+                            )
                 bubble.set_html(f'<div class="bubble">{_esc(collected) or "(无输出)"}</div>')
                 history.append({"role": "assistant", "content": collected})
             except Exception as e:  # noqa: BLE001
-                bubble.set_html(f'<div class="bubble" style="color:var(--rust)">| 出错了:{_esc(str(e))}</div>')
-                history.append({"role": "assistant", "content": f"| 出错了:{e}"})
+                bubble.set_html(f'<div class="bubble" style="color:var(--rust)">⚠️ 出错了:{_esc(str(e))}</div>')
+                history.append({"role": "assistant", "content": f"⚠️ 出错了:{e}"})
 
         ui.button("发送", on_click=send).classes("send")
 
