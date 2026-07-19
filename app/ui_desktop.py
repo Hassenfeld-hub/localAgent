@@ -12,6 +12,7 @@ from app.desktop_helpers import messages_to_langchain, summarize_tool_event, sca
 from app.desktop_theme import THEME_CSS, THEME_BG
 
 _tray_refresh = {"fn": None}
+SESSION = {"history": [], "show_tools": True, "streaming": True}
 
 
 def _header() -> None:
@@ -26,12 +27,39 @@ def _header() -> None:
 def _rail() -> None:
     with ui.element("div").classes("rail"):
         ui.html('<div class="rail-label">模型</div>')
-        ui.html(f'<div class="rail-val">{get_settings().deepseek_model}</div>')
+        ui.html(f'<div class="rail-val">{_esc(get_settings().deepseek_model)}</div>')
         ui.html('<div class="rail-label">工作区</div>')
         ui.html('<div class="rail-val"><span class="k">./content</span></div>')
         ui.html('<div class="rail-label">递归上限</div>')
         ui.html(f'<div class="rail-val"><span class="k">MAX_ITER = {get_settings().max_iterations}</span></div>')
-        ui.button("清空会话", on_click=lambda: None).classes("rail-btn")
+        ui.html('<div class="rail-label" style="margin-top:6px">显示</div>')
+
+        def toggle_tools():
+            SESSION["show_tools"] = not SESSION["show_tools"]
+            if SESSION["show_tools"]:
+                sw.classes(add="on")
+            else:
+                sw.classes(remove="on")
+        sw = ui.element("div").classes("switch on")
+        with ui.element("div").classes("toggle"):
+            ui.label("工具调用步骤")
+            sw.on("click", toggle_tools)
+
+        def toggle_stream():
+            SESSION["streaming"] = not SESSION["streaming"]
+            if SESSION["streaming"]:
+                sw2.classes(add="on")
+            else:
+                sw2.classes(remove="on")
+        sw2 = ui.element("div").classes("switch on")
+        with ui.element("div").classes("toggle"):
+            ui.label("逐字流式")
+            sw2.on("click", toggle_stream)
+
+        def clear_session():
+            SESSION["history"].clear()
+            ui.notify("已清空会话", position="bottom_right")
+        ui.button("清空会话", on_click=clear_session).classes("rail-btn")
 
 
 def _get_agent():
@@ -45,7 +73,6 @@ def _esc(s: str) -> str:
 
 
 def _chat() -> None:
-    history = []  # 本地单窗口会话;native 模式单用户足够
     with ui.element("div").classes("chat"):
         with ui.element("div").classes("chat-head"):
             ui.html("<h1>对话</h1>")
@@ -60,7 +87,7 @@ def _chat() -> None:
             if not text:
                 return
             input_box.value = ""
-            history.append({"role": "user", "content": text})
+            SESSION["history"].append({"role": "user", "content": text})
             with chat_col:
                 with ui.element("div").classes("msg user"):
                     ui.html('<div class="who">你</div>')
@@ -76,7 +103,7 @@ def _chat() -> None:
             steps_container = None
             pending_step_els: list[ui.html] = []  # track pending step elements
             try:
-                lc = messages_to_langchain(history)
+                lc = messages_to_langchain(SESSION["history"])
                 async for ev in _get_agent().astream_events(
                     {"messages": lc}, version="v2",
                     config={"recursion_limit": recursion_limit()},
@@ -87,7 +114,10 @@ def _chat() -> None:
                         c = getattr(chunk, "content", "") if chunk else ""
                         if c:
                             collected += c
-                            bubble.set_html(f'<div class="bubble">{_esc(collected)}▌</div>')
+                            if SESSION["streaming"]:
+                                bubble.set_html(f'<div class="bubble">{_esc(collected)}▌</div>')
+                    elif kind in ("on_tool_start", "on_tool_end") and not SESSION["show_tools"]:
+                        continue
                     elif kind == "on_tool_start":
                         step_counter += 1
                         s = summarize_tool_event(ev, kind)
@@ -116,12 +146,12 @@ def _chat() -> None:
                                 f'<span class="v">{_esc(s["output_str"][:200])}</span></div></div>'
                             )
                 bubble.set_html(f'<div class="bubble">{_esc(collected) or "(无输出)"}</div>')
-                history.append({"role": "assistant", "content": collected})
+                SESSION["history"].append({"role": "assistant", "content": collected})
                 if _tray_refresh["fn"]:
                     _tray_refresh["fn"]()
             except Exception as e:  # noqa: BLE001
                 bubble.set_html(f'<div class="bubble" style="color:var(--rust)">⚠️ 出错了:{_esc(str(e))}</div>')
-                history.append({"role": "assistant", "content": f"⚠️ 出错了:{e}"})
+                SESSION["history"].append({"role": "assistant", "content": f"⚠️ 出错了:{e}"})
                 if _tray_refresh["fn"]:
                     _tray_refresh["fn"]()
 
