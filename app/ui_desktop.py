@@ -121,7 +121,7 @@ def _chat() -> None:
                         if c:
                             collected += c
                             if SESSION["streaming"]:
-                                bubble.set_html(f'<div class="bubble">{_esc(collected)}▌</div>')
+                                bubble.set_content(f'<div class="bubble">{_esc(collected)}▌</div>')
                     elif kind in ("on_tool_start", "on_tool_end") and not SESSION["show_tools"]:
                         continue
                     elif kind == "on_tool_start":
@@ -145,18 +145,18 @@ def _chat() -> None:
                             step_el = pending_step_els.pop(0)  # FIFO for sequential tools
                             cls = "" if s["ok"] else " err"
                             result_text = "已写入/完成" if s["ok"] else "Error"
-                            step_el.set_html(
+                            step_el.set_content(
                                 f'<div class="step"><span class="n">▸{step_counter - len(pending_step_els):02d}</span>'
                                 f'<div class="tname{cls}">{_esc(s["name"])} → {result_text}</div>'
                                 f'<div class="io"><span class="k">result</span>'
                                 f'<span class="v">{_esc(s["output_str"][:200])}</span></div></div>'
                             )
-                bubble.set_html(f'<div class="bubble">{_esc(collected) or "(无输出)"}</div>')
+                bubble.set_content(f'<div class="bubble">{_esc(collected) or "(无输出)"}</div>')
                 SESSION["history"].append({"role": "assistant", "content": collected})
                 if _tray_refresh["fn"]:
                     _tray_refresh["fn"]()
             except Exception as e:  # noqa: BLE001
-                bubble.set_html(f'<div class="bubble" style="color:var(--rust)">⚠️ 出错了:{_esc(str(e))}</div>')
+                bubble.set_content(f'<div class="bubble" style="color:var(--rust)">⚠️ 出错了:{_esc(str(e))}</div>')
                 SESSION["history"].append({"role": "assistant", "content": f"⚠️ 出错了:{e}"})
                 if _tray_refresh["fn"]:
                     _tray_refresh["fn"]()
@@ -175,7 +175,7 @@ def _tray() -> None:
         with ui.element("div").classes("tray-head"):
             ui.html('<div class="tray-title">content\\</div>')
             ui.html('<span class="guard">SANDBOX · contained</span>')
-        tree_el = ui.element("div").classes("tree")
+        tree_el = ui.html("").classes("tree")
         foot_el = ui.html('<div class="tray-foot"><span>0 文件</span><span class="used">0 KB / 100 MB</span></div>')
         state = {"prev": set()}
 
@@ -193,10 +193,10 @@ def _tray() -> None:
                 else:
                     cls = "f new" if r.get("new") else "f"
                     html_parts.append(f'<div class="{cls}">{indent}{_esc(r["name"])}</div>')
-            tree_el.set_html("\n".join(html_parts) or '<div class="d">（空）</div>')
+            tree_el.set_content("\n".join(html_parts) or '<div class="d">（空）</div>')
             n = len(files)
             used_kb = sum((base / r["rel"]).stat().st_size for r in files if (base / r["rel"]).exists()) // 1024
-            foot_el.set_html(
+            foot_el.set_content(
                 f'<span>{n} 文件 · {sum(1 for r in rows if r["type"]=="dir")} 目录</span>'
                 f'<span class="used">{used_kb} KB / 100 MB</span>'
             )
