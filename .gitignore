@@ -12,6 +12,10 @@ __pycache__/
 # Streamlit
 .streamlit/secrets.toml
 
+# agent 工作区：content/ 内的内容不上传，但保留目录
+content/*
+!content/.gitkeep
+
 # OS
 Thumbs.db
 .DS_Store
