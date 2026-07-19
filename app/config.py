@@ -5,8 +5,10 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-# 模块导入时加载 .env，确保任何入口（run.py / streamlit / 测试）都能读到配置。
-load_dotenv()
+# 模块导入时加载 .env，显式指向仓库根，确保任何入口（run.py / streamlit / 测试）
+# 在任意 cwd 下都能读到配置。
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(_REPO_ROOT / ".env")
 
 
 @dataclass
