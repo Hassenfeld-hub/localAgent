@@ -2,6 +2,8 @@ import os
 from pathlib import Path
 import pytest
 
+pytest_plugins = []
+
 
 @pytest.fixture
 def content_dir(tmp_path, monkeypatch) -> Path:
