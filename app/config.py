@@ -1,0 +1,39 @@
+import json
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+
+@dataclass
+class Settings:
+    deepseek_api_key: str
+    deepseek_base_url: str
+    deepseek_model: str
+    content_dir: Path
+    mcp_servers: list
+    max_iterations: int
+    web_fetch_timeout: int
+    web_fetch_max_chars: int
+    mcp_tool_name_blocklist: set
+
+
+def get_settings() -> Settings:
+    raw_servers = os.environ.get("MCP_SERVERS", "").strip()
+    try:
+        mcp_servers = json.loads(raw_servers) if raw_servers else []
+    except json.JSONDecodeError:
+        mcp_servers = []
+    blocklist_raw = os.environ.get(
+        "MCP_TOOL_NAME_BLOCKLIST", "shell,bash,exec,run,cmd,write_file,read_file,delete"
+    )
+    return Settings(
+        deepseek_api_key=os.environ.get("DEEPSEEK_API_KEY", ""),
+        deepseek_base_url=os.environ.get("DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
+        deepseek_model=os.environ.get("DEEPSEEK_MODEL", "deepseek-chat"),
+        content_dir=Path(os.environ.get("CONTENT_DIR", "./content")).resolve(),
+        mcp_servers=mcp_servers,
+        max_iterations=int(os.environ.get("MAX_ITERATIONS", "8")),
+        web_fetch_timeout=int(os.environ.get("WEB_FETCH_TIMEOUT", "10")),
+        web_fetch_max_chars=int(os.environ.get("WEB_FETCH_MAX_CHARS", "8000")),
+        mcp_tool_name_blocklist={x.strip() for x in blocklist_raw.split(",") if x.strip()},
+    )

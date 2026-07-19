@@ -1,0 +1,11 @@
+langchain
+langchain-core
+langchain-openai
+langgraph
+langchain-mcp-adapters
+httpx
+beautifulsoup4
+lxml
+python-dotenv
+streamlit
+pytest
