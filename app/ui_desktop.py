@@ -1,9 +1,14 @@
 """NiceGUI 桌面客户端。替换 Streamlit,同进程复用 build_agent。"""
 from __future__ import annotations
 
+import asyncio
+
+from langchain_core.messages import HumanMessage
 from nicegui import ui, app
 
+from app.agent import build_agent, recursion_limit
 from app.config import get_settings
+from app.desktop_helpers import messages_to_langchain
 from app.desktop_theme import THEME_CSS, THEME_BG
 
 
@@ -27,21 +32,69 @@ def _rail() -> None:
         ui.button("清空会话", on_click=lambda: None).classes("rail-btn")
 
 
-def _chat_static() -> None:
+def _get_agent():
+    if not hasattr(_get_agent, "_a"):
+        _get_agent._a = build_agent()  # type: ignore[attr-defined]
+    return _get_agent._a  # type: ignore[attr-defined]
+
+
+def _esc(s: str) -> str:
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def _chat() -> None:
+    history = []  # 本地单窗口会话;native 模式单用户足够
     with ui.element("div").classes("chat"):
         with ui.element("div").classes("chat-head"):
             ui.html("<h1>对话</h1>")
             ui.html('<span class="meta">会话内记忆 · 重启清空</span>')
-        with ui.element("div").classes("scroll"):
-            with ui.element("div").classes("msg user"):
-                ui.html('<div class="who">你</div>')
-                ui.html('<div class="bubble">（脚手架）这里会显示你的消息。</div>')
-            with ui.element("div").classes("msg agent"):
-                ui.html('<div class="who">agent</div>')
-                ui.html('<div class="bubble">（脚手架）agent 流式回复会在这里逐字出现。</div>')
-        with ui.element("div").classes("composer"):
-            ui.textarea(placeholder="对 agent 说点什么…").props("autogrow")
-            ui.button("发送").classes("send")
+        scroll = ui.scroll_area().classes("scroll")
+        with scroll:
+            chat_col = ui.column().classes("w-full gap-3")
+        input_box = ui.textarea(placeholder="对 agent 说点什么…(Ctrl+Enter 发送)").props("autogrow")
+
+        async def send():
+            text = (input_box.value or "").strip()
+            if not text:
+                return
+            input_box.value = ""
+            history.append({"role": "user", "content": text})
+            with chat_col:
+                with ui.element("div").classes("msg user"):
+                    ui.html('<div class="who">你</div>')
+                    ui.html(f'<div class="bubble">{_esc(text)}</div>')
+                agent_col = ui.element("div").classes("msg agent")
+                with agent_col:
+                    ui.html('<div class="who">agent</div>')
+                    bubble = ui.html('<div class="bubble">|</div>')
+            await scroll.scroll_to_bottom()
+            collected = ""
+            try:
+                lc = messages_to_langchain(history)
+                async for ev in _get_agent().astream_events(
+                    {"messages": lc}, version="v2",
+                    config={"recursion_limit": recursion_limit()},
+                ):
+                    kind = ev.get("event")
+                    if kind == "on_chat_model_stream":
+                        chunk = ev.get("data", {}).get("chunk")
+                        c = getattr(chunk, "content", "") if chunk else ""
+                        if c:
+                            collected += c
+                            bubble.set_html(f'<div class="bubble">{_esc(collected)}|</div>')
+                    # 工具步骤由 Task 3 渲染
+                bubble.set_html(f'<div class="bubble">{_esc(collected) or "(无输出)"}</div>')
+                history.append({"role": "assistant", "content": collected})
+            except Exception as e:  # noqa: BLE001
+                bubble.set_html(f'<div class="bubble" style="color:var(--rust)">| 出错了:{_esc(str(e))}</div>')
+                history.append({"role": "assistant", "content": f"| 出错了:{e}"})
+
+        ui.button("发送", on_click=send).classes("send")
+
+        async def _on_ctrl_enter(e):
+            if e.args.get("ctrlKey") or e.args.get("metaKey"):
+                await send()
+        input_box.on("keydown", _on_ctrl_enter)
 
 
 def _tray_static() -> None:
@@ -63,7 +116,7 @@ def build_page() -> None:
         _header()
         with ui.element("div").classes("body"):
             _rail()
-            _chat_static()
+            _chat()
             _tray_static()
 
 
