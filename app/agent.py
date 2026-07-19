@@ -11,6 +11,15 @@ from app.mcp_loader import load_mcp_tools
 from app.tools.file_tools import create_file, list_files, modify_file, read_file
 from app.tools.web_tools import fetch_url
 
+# LangGraph recursion_limit 计算说明:
+# MAX_ITERATIONS = 最大工具调用轮数
+# 每轮约 2 个图超步 (model 节点 + tools 节点), 所以 recursion_limit = max_iterations * 2
+# +1 是安全缓冲, 确保最后一轮的模型总结步骤不会被截断
+def recursion_limit() -> int:
+    """返回 LangGraph 的递归上限, 从 MAX_ITERATIONS 计算。"""
+    return get_settings().max_iterations * 2 + 1
+
+
 SYSTEM_PROMPT = """你是一个本地助手。约束(必须严格遵守):
 1. 你只能操作 content/ 目录内的文件;任何文件操作必须使用提供的文件工具,不得绕过。
 2. 你被严禁执行任何终端/系统命令,不要尝试,也不要建议用户这么做。

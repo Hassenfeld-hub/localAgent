@@ -5,7 +5,7 @@ import asyncio
 import streamlit as st
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from app.agent import build_agent, SYSTEM_PROMPT  # noqa: F401
+from app.agent import build_agent, SYSTEM_PROMPT, recursion_limit  # noqa: F401
 from app.config import get_settings
 
 
@@ -65,7 +65,9 @@ def main():
                 async def _run():
                     nonlocal collected
                     async for ev in agent.astream_events(
-                        {"messages": lc_messages}, version="v2"
+                        {"messages": lc_messages},
+                        version="v2",
+                        config={"recursion_limit": recursion_limit()},
                     ):
                         kind = ev["event"]
                         if kind == "on_chat_model_stream":
