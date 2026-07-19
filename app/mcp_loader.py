@@ -12,9 +12,13 @@ logger = logging.getLogger("mcp_loader")
 
 def filter_tools_by_name(tools: Iterable[BaseTool], blocklist: set[str]) -> list[BaseTool]:
     kept: list[BaseTool] = []
+    # Case-insensitive substring matching for security
+    blocklist_lower = {kw.lower() for kw in blocklist}
     for t in tools:
-        if t.name in blocklist:
-            logger.warning("过滤掉危险 MCP 工具：%s（命中黑名单）", t.name)
+        name_lower = t.name.lower()
+        # Filter if ANY blocklist keyword appears as a substring in the tool name
+        if any(kw in name_lower for kw in blocklist_lower):
+            logger.warning("过滤掉危险 MCP 工具：%s（命中黑名单关键词）", t.name)
             continue
         kept.append(t)
     return kept

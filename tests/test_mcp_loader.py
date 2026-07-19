@@ -30,6 +30,22 @@ def test_filter_removes_blocklisted():
     assert names == ["safe_tool"]
 
 
+def test_filter_substring_match():
+    """Test that substring matching filters tools containing blocklisted keywords."""
+    tools = [_make_tool("execute_code"), _make_tool("safe_tool")]
+    kept = filter_tools_by_name(tools, {"exec"})
+    names = [t.name for t in kept]
+    assert names == ["safe_tool"]
+
+
+def test_filter_case_insensitive():
+    """Test that filtering is case-insensitive."""
+    tools = [_make_tool("SHELL_runner"), _make_tool("safe_tool")]
+    kept = filter_tools_by_name(tools, {"shell"})
+    names = [t.name for t in kept]
+    assert names == ["safe_tool"]
+
+
 def test_filter_empty_blocklist_keeps_all():
     tools = [_make_tool("shell"), _make_tool("x")]
     kept = filter_tools_by_name(tools, set())

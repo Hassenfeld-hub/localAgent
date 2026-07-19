@@ -24,7 +24,7 @@ def get_settings() -> Settings:
     except json.JSONDecodeError:
         mcp_servers = []
     blocklist_raw = os.environ.get(
-        "MCP_TOOL_NAME_BLOCKLIST", "shell,bash,exec,run,cmd,write_file,read_file,delete"
+        "MCP_TOOL_NAME_BLOCKLIST", "shell,bash,exec,run,cmd,write_file,read_file,delete,subprocess"
     )
     return Settings(
         deepseek_api_key=os.environ.get("DEEPSEEK_API_KEY", ""),
