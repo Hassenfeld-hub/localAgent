@@ -40,9 +40,11 @@ async def load_mcp_tools() -> list[BaseTool]:
 
     tools: list[BaseTool] = []
     client = MultiServerMCPClient(servers)
-    try:
-        tools = await client.get_tools()
-    except Exception as e:  # noqa: BLE001
-        logger.error("MCP 工具加载失败：%s", e)
-        return []
+    for name in servers:
+        try:
+            server_tools = await client.get_tools(server_name=name)
+            tools.extend(server_tools)
+        except Exception as e:  # noqa: BLE001
+            logger.error("MCP server %s 工具加载失败：%s", name, e)
+            continue
     return filter_tools_by_name(tools, settings.mcp_tool_name_blocklist)
