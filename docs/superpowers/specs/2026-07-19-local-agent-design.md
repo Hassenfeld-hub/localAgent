@@ -76,7 +76,7 @@ E:\localAgent\
 
 | 工具 | 入参 | 行为 |
 |---|---|---|
-| `list_files` | 无 | 列出 content/ 下文件，返回相对路径列表 |
+| `list_files` | 无 | 递归列出 content/ 下所有文件，返回相对路径列表（文件数 ≤ 1000，超出截断并提示） |
 | `read_file` | `path: str` | 读文本返回内容；路径经 sandbox 校验 |
 | `create_file` | `path: str, content: str` | 创建/覆盖文件，父目录自动建；校验后写；单文件 ≤ 5MB |
 | `modify_file` | `path: str, new_content: str` | 整文件替换写入（不做 diff/patch） |
@@ -140,7 +140,7 @@ E:\localAgent\
 3. **符号链接**：file_tools 永不创建符号链接；read/create 前检查路径组件，含逃逸符号链接即拒绝。
 4. **网页协议白名单**：仅 http/https，禁 `file://`、`ftp://`、UNC，防止通过 fetch 逃逸沙箱。
 5. **无反序列化**：read_file 只返回文本，全项目禁用 pickle/eval/exec 处理 agent 控制的数据。
-6. **资源上限**：`MAX_ITERATIONS`（默认 8）兜底；单文件 5MB 上限；content 总大小软上限。
+6. **资源上限**：`MAX_ITERATIONS`（默认 8）兜底；单文件 5MB 上限；content 总大小软上限 100MB。
 7. **密钥**：`.env` 不进 git（`.gitignore`），只提交 `.env.example`。
 8. **MCP 信任边界（明确声明）**：外部 MCP server 的工具**不在 content 沙箱内**，其行为由用户负责。沙箱只保证原生 file/web 工具。`config` 里只连接用户显式声明的可信 server，加载后按名字黑名单过滤。
 
