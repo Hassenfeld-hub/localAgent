@@ -1,3 +1,13 @@
+from pathlib import Path
+
+from langchain_core.messages import AIMessage, HumanMessage
+
+from app.desktop_helpers import (
+    highlight_new_files,
+    messages_to_langchain,
+    scan_content_tree,
+    summarize_tool_event,
+)
 from app.desktop_theme import THEME
 
 
@@ -7,10 +17,6 @@ def test_theme_tokens_match_design():
     assert THEME["paper"] == "#ECE6D6"
     assert THEME["sage"] == "#7FA67A"
     assert THEME["rust"] == "#B5573A"
-
-
-from app.desktop_helpers import messages_to_langchain
-from langchain_core.messages import HumanMessage, AIMessage
 
 
 def test_messages_to_langchain_roundtrip():
@@ -29,9 +35,6 @@ def test_messages_to_langchain_ignores_tool_only():
     history = [{"role": "assistant", "content": "x"}, {"content": "y"}]
     msgs = messages_to_langchain(history)
     assert len(msgs) == 1
-
-
-from app.desktop_helpers import summarize_tool_event
 
 
 def test_summarize_tool_start():
@@ -55,10 +58,6 @@ def test_summarize_tool_end_error():
     ev = {"event": "on_tool_end", "name": "read_file", "data": {"output": "Error: 越界"}}
     s = summarize_tool_event(ev, "on_tool_end")
     assert s["ok"] is False
-
-
-from pathlib import Path
-from app.desktop_helpers import scan_content_tree, highlight_new_files
 
 
 def test_scan_content_tree(tmp_path):
