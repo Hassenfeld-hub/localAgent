@@ -8,8 +8,10 @@ from nicegui import ui, app
 
 from app.agent import build_agent, recursion_limit
 from app.config import get_settings
-from app.desktop_helpers import messages_to_langchain, summarize_tool_event
+from app.desktop_helpers import messages_to_langchain, summarize_tool_event, scan_content_tree, highlight_new_files
 from app.desktop_theme import THEME_CSS, THEME_BG
+
+_tray_refresh = {"fn": None}
 
 
 def _header() -> None:
@@ -115,9 +117,13 @@ def _chat() -> None:
                             )
                 bubble.set_html(f'<div class="bubble">{_esc(collected) or "(无输出)"}</div>')
                 history.append({"role": "assistant", "content": collected})
+                if _tray_refresh["fn"]:
+                    _tray_refresh["fn"]()
             except Exception as e:  # noqa: BLE001
                 bubble.set_html(f'<div class="bubble" style="color:var(--rust)">⚠️ 出错了:{_esc(str(e))}</div>')
                 history.append({"role": "assistant", "content": f"⚠️ 出错了:{e}"})
+                if _tray_refresh["fn"]:
+                    _tray_refresh["fn"]()
 
         ui.button("发送", on_click=send).classes("send")
 
@@ -127,17 +133,41 @@ def _chat() -> None:
         input_box.on("keydown", _on_ctrl_enter)
 
 
-def _tray_static() -> None:
+def _tray() -> None:
     with ui.element("div").classes("tray"):
         ui.html('<div class="ruler"></div>')
         with ui.element("div").classes("tray-head"):
             ui.html('<div class="tray-title">content\\</div>')
             ui.html('<span class="guard">SANDBOX · contained</span>')
-        with ui.element("div").classes("tree"):
-            ui.html('<div class="d">（空）</div>')
-        with ui.element("div").classes("tray-foot"):
-            ui.html("<span>0 文件</span>")
-            ui.html('<span class="used">0 KB / 100 MB</span>')
+        tree_el = ui.element("div").classes("tree")
+        foot_el = ui.html('<div class="tray-foot"><span>0 文件</span><span class="used">0 KB / 100 MB</span></div>')
+        state = {"prev": set()}
+
+        def refresh():
+            base = get_settings().content_dir
+            rows = scan_content_tree(base)
+            rows = highlight_new_files(rows, state["prev"])
+            state["prev"] = {r["name"] for r in rows if r["type"] == "file"}
+            files = [r for r in rows if r["type"] == "file"]
+            html_parts = []
+            for r in rows:
+                indent = "&nbsp;" * (r["depth"] * 2)
+                if r["type"] == "dir":
+                    html_parts.append(f'<div class="d">{indent}{_esc(r["name"])}/</div>')
+                else:
+                    cls = "f new" if r.get("new") else "f"
+                    html_parts.append(f'<div class="{cls}">{indent}{_esc(r["name"])}</div>')
+            tree_el.set_html("\n".join(html_parts) or '<div class="d">（空）</div>')
+            n = len(files)
+            used_kb = sum((base / r["rel"]).stat().st_size for r in files if (base / r["rel"]).exists()) // 1024
+            foot_el.set_html(
+                f'<span>{n} 文件 · {sum(1 for r in rows if r["type"]=="dir")} 目录</span>'
+                f'<span class="used">{used_kb} KB / 100 MB</span>'
+            )
+
+        ui.timer(2.0, refresh)
+        refresh()
+        _tray_refresh["fn"] = refresh  # 供 _chat.send 在回合结束后调用
 
 
 def build_page() -> None:
@@ -147,7 +177,7 @@ def build_page() -> None:
         with ui.element("div").classes("body"):
             _rail()
             _chat()
-            _tray_static()
+            _tray()
 
 
 @ui.page("/")

@@ -55,3 +55,34 @@ def test_summarize_tool_end_error():
     ev = {"event": "on_tool_end", "name": "read_file", "data": {"output": "Error: 越界"}}
     s = summarize_tool_event(ev, "on_tool_end")
     assert s["ok"] is False
+
+
+from pathlib import Path
+from app.desktop_helpers import scan_content_tree, highlight_new_files
+
+
+def test_scan_content_tree(tmp_path):
+    base = tmp_path / "content"
+    base.mkdir(parents=True, exist_ok=True)
+    (base / "d").mkdir()
+    (base / "d" / "a.txt").write_text("x")
+    (base / "b.txt").write_text("y")
+    rows = scan_content_tree(base)
+    names = [r["name"] for r in rows]
+    assert "d" in names
+    assert "a.txt" in names
+    assert "b.txt" in names
+    assert all(r["type"] in ("dir", "file") for r in rows)
+
+
+def test_highlight_new_files(tmp_path):
+    base = tmp_path / "content"
+    base.mkdir(parents=True, exist_ok=True)
+    (base / "old.txt").write_text("1")
+    (base / "new.txt").write_text("2")
+    rows = scan_content_tree(base)
+    prev = {"old.txt"}
+    rows = highlight_new_files(rows, prev)
+    new_flags = {r["name"]: r.get("new", False) for r in rows if r["type"] == "file"}
+    assert new_flags["new.txt"] is True
+    assert new_flags["old.txt"] is False

@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
+
+LIST_FILES_CAP = 1000
 
 
 def messages_to_langchain(history: list[dict]) -> list[BaseMessage]:
@@ -52,3 +55,38 @@ def summarize_tool_event(ev: dict, kind: str) -> dict:
         out = output_str
         ok = not out.startswith("Error")
     return {"name": name, "input_str": input_str, "output_str": output_str, "ok": ok}
+
+
+def scan_content_tree(content_dir: Path) -> list[dict]:
+    """递归扫描 content 目录,返回 dir/file 行(目录在前)。cap 1000 项。"""
+    base = Path(content_dir)
+    rows: list[dict] = []
+    if not base.exists():
+        return rows
+    try:
+        for p in sorted(base.rglob("*"), key=lambda x: str(x).lower()):
+            if len(rows) >= LIST_FILES_CAP:
+                break
+            rel = str(p.relative_to(base)).replace("\\", "/")
+            depth = rel.count("/")
+            rows.append({
+                "type": "dir" if p.is_dir() else "file",
+                "name": p.name,
+                "rel": rel,
+                "depth": depth,
+            })
+    except OSError:
+        return rows
+    # 排序:目录优先,同层按名
+    rows.sort(key=lambda r: (r["depth"], r["type"] != "dir", r["name"].lower()))
+    return rows
+
+
+def highlight_new_files(rows: list[dict], prev_names: set) -> list[dict]:
+    out = []
+    for r in rows:
+        r2 = dict(r)
+        if r["type"] == "file" and r["name"] not in prev_names:
+            r2["new"] = True
+        out.append(r2)
+    return out
