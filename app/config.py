@@ -3,6 +3,11 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from dotenv import load_dotenv
+
+# 模块导入时加载 .env，确保任何入口（run.py / streamlit / 测试）都能读到配置。
+load_dotenv()
+
 
 @dataclass
 class Settings:
