@@ -7,6 +7,7 @@ httpx
 beautifulsoup4
 lxml
 python-dotenv
-streamlit
+nicegui
+pywebview
 pytest
 pytest-asyncio
