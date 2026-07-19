@@ -86,6 +86,12 @@ def _chat() -> None:
             text = (input_box.value or "").strip()
             if not text:
                 return
+            if not get_settings().deepseek_api_key:
+                with chat_col:
+                    with ui.element("div").classes("msg agent"):
+                        ui.html('<div class="who">agent</div>')
+                        ui.html('<div class="bubble" style="color:var(--rust)">⚠️ 未配置 DEEPSEEK_API_KEY,请检查 .env 后重启。</div>')
+                return
             input_box.value = ""
             SESSION["history"].append({"role": "user", "content": text})
             with chat_col:
