@@ -57,9 +57,21 @@ def build_agent(model: Optional[object] = None):
 
     因 load_mcp_tools 是 async,这里用 asyncio.run 同步获取工具。
     Streamlit 调用时处于主线程无事件循环,asyncio.run 安全;
-    若嵌入到已有事件循环的环境,请改用 build_agent_async。
+    若嵌入到已有事件循环的环境(如 NiceGUI),请改用 build_agent_async。
     """
     tools = asyncio.run(_collect_tools())
+    if model is None:
+        model = _make_model()
+    return create_react_agent(model, tools=tools, prompt=SYSTEM_PROMPT)
+
+
+async def build_agent_async(model: Optional[object] = None):
+    """构建 ReAct agent(异步版本)。
+
+    与 build_agent 等价,但用 await 获取 MCP 工具而非 asyncio.run,
+    因此可在已有事件循环(NiceGUI 等)中安全调用。
+    """
+    tools = await _collect_tools()
     if model is None:
         model = _make_model()
     return create_react_agent(model, tools=tools, prompt=SYSTEM_PROMPT)

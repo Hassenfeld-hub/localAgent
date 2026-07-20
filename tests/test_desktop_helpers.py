@@ -5,6 +5,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 from app.desktop_helpers import (
     highlight_new_files,
     messages_to_langchain,
+    render_md,
     scan_content_tree,
     summarize_tool_event,
 )
@@ -85,3 +86,21 @@ def test_highlight_new_files(tmp_path):
     new_flags = {r["name"]: r.get("new", False) for r in rows if r["type"] == "file"}
     assert new_flags["new.txt"] is True
     assert new_flags["old.txt"] is False
+
+
+def test_render_md_escapes_raw_html():
+    # html=False: 原始 HTML 必须被转义,不能注入 <script>
+    out = render_md("<script>alert(1)</script>")
+    assert "<script>alert" not in out
+    assert "&lt;script&gt;" in out
+
+
+def test_render_md_formats_markdown():
+    out = render_md("**bold** `code`")
+    assert "<strong>bold</strong>" in out
+    assert "<code>code</code>" in out
+
+
+def test_render_md_empty():
+    assert render_md("") == ""
+    assert render_md(None) == ""

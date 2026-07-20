@@ -1,12 +1,29 @@
-"""桌面客户端纯函数助手:消息转换、工具事件摘要、文件树扫描。"""
+"""桌面客户端纯函数助手:消息转换、工具事件摘要、文件树扫描、markdown 渲染。"""
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
+from markdown_it import MarkdownIt
 
 LIST_FILES_CAP = 1000
+
+# 单例渲染器:commonmark 规范 + html=False。
+# html=False 会把输入里的原始 HTML 转义(如 <script> → &lt;script&gt;),
+# 防止模型输出注入任意 HTML/script(XSS)。仅渲染 markdown 语法。
+_MD = MarkdownIt("commonmark", {"html": False, "breaks": True, "linkify": False})
+
+
+def render_md(text: str) -> str:
+    """把模型输出渲染成安全的 markdown HTML。
+
+    - html=False:原始 HTML 被转义,不注入。
+    - breaks=True:单个换行也成 <br>(贴近聊天行文习惯)。
+    """
+    if not text:
+        return ""
+    return _MD.render(text)
 
 
 def messages_to_langchain(history: list[dict]) -> list[BaseMessage]:
