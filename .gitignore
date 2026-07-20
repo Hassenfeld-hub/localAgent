@@ -1,22 +1,53 @@
-# 环境/密钥
+# ===== 环境 / 密钥 =====
 .env
+.env.local
+.env.*.local
 .venv/
 venv/
+env/
 
-# Python
+# ===== Python =====
 __pycache__/
 *.py[cod]
+*$py.class
 *.egg-info/
+.eggs/
+build/
+dist/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
 
-# Streamlit
+# ===== 工具 / 会话状态（本地临时，不入库）=====
+.claude/
+.superpowers/
+.playwright-mcp/
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ===== 日志 / 临时文件 =====
+*.log
+*.tmp
+*.bak
+*.cache
+
+# ===== Streamlit =====
 .streamlit/secrets.toml
 
-# agent 工作区：content/ 内的内容不上传，但保留目录
+# ===== agent 工作区：content/ 内的内容不上传，但保留目录 =====
 content/*
 !content/.gitkeep
 
-# OS
+# ===== OS =====
 Thumbs.db
+ehthumbs.db
+desktop.ini
+*.lnk
 .DS_Store
-.playwright-mcp/
